@@ -35,4 +35,12 @@ def montar_ui(app, prefijo: str = "/jz") -> str:
         return Response(css, media_type="text/css; charset=utf-8", headers={"Cache-Control": CACHE_CONTROL})
 
     app.add_route(ruta, _suite, methods=["GET"], name="jztech_suite_css")
+
+    # Desde 0.3.0 tambien {prefijo}/seguridad.js (jzCaptcha, ver jztech_core.altcha), mismo ?v=.
+    js = resources.files(__package__).joinpath("seguridad.js").read_text(encoding="utf-8")
+
+    async def _seguridad(request):
+        return Response(js, media_type="text/javascript; charset=utf-8", headers={"Cache-Control": CACHE_CONTROL})
+
+    app.add_route(f"{prefijo.rstrip('/')}/seguridad.js", _seguridad, methods=["GET"], name="jztech_seguridad_js")
     return f"{ruta}?v={__version__}"

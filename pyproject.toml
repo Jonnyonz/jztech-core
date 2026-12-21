@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jztech-core"
-version = "0.2.0"
-description = "Libreria de seguridad e infraestructura compartida para las apps de JZTech: hash de claves (Argon2id), sesiones opacas, CSRF, cabeceras de seguridad, IP real, deny-by-default, migraciones SQL versionadas y el sistema visual comun (suite.css)."
+version = "0.3.0"
+description = "Libreria de seguridad e infraestructura compartida para las apps de JZTech: hash de claves (Argon2id), sesiones opacas, CSRF, cabeceras de seguridad, IP real, deny-by-default, migraciones SQL versionadas, MFA opcional por usuario (TOTP), captcha por prueba de trabajo y el sistema visual comun (suite.css)."
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.11"
@@ -13,6 +13,7 @@ authors = [{ name = "Jonnyonz" }]
 dependencies = [
     "argon2-cffi>=23,<26",
     "starlette>=0.27",
+    "segno>=1.5,<2",
 ]
 
 [project.optional-dependencies]

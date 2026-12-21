@@ -5,7 +5,7 @@ Librería de seguridad e infraestructura compartida por las apps de **JZTech Sui
 rompa, la misma seguridad: hash de claves, sesiones, CSRF, cabeceras, IP real, denegar por
 defecto, migraciones y logging.
 
-Pocas dependencias (`argon2-cffi` y `starlette`), sin framework propio: se integra en apps
+Pocas dependencias (`argon2-cffi`, `starlette` y `segno` para el QR del MFA), sin framework propio: se integra en apps
 FastAPI/Starlette existentes módulo por módulo.
 
 - [Módulos](#módulos)
@@ -32,6 +32,8 @@ FastAPI/Starlette existentes módulo por módulo.
 | `migrations` | Migraciones SQL versionadas (`<versión>_nombre.sql`) contra una tabla `schema_version`. |
 | `logging_setup` | Logs JSON a stdout y manejador de errores genérico (el detalle nunca llega al cliente). |
 | `setup_flow` | Comparación en tiempo constante del `SETUP_TOKEN` de configuración inicial. |
+| `mfa` | **MFA opcional por usuario** (0.3.0): TOTP (RFC 6238) compatible con Google Authenticator/Authy, QR, códigos de recuperación de un solo uso y ticket firmado entre la clave y el código. Apagado hasta que cada usuario lo activa. |
+| `altcha` | **Captcha por prueba de trabajo** (0.3.0), formato ALTCHA, sin servicios externos: desafío firmado con HMAC, vencimiento y anti-repetición. El navegador lo resuelve con `jzCaptcha()` de `/jz/seguridad.js`. |
 
 ---
 
@@ -208,6 +210,67 @@ if not verify_setup_token(os.getenv("SETUP_TOKEN", ""), data.token):
 
 Con `SETUP_TOKEN` vacío siempre devuelve `False` (la configuración inicial queda deshabilitada).
 
+### MFA opcional por usuario
+
+Viene **apagado**: quien no lo activa entra solo con su clave, como siempre. La app agrega a su tabla
+de usuarios tres columnas que quedan en NULL hasta que el usuario lo activa:
+
+```sql
+ALTER TABLE usuarios ADD COLUMN mfa_secret TEXT, ADD COLUMN mfa_last_step BIGINT, ADD COLUMN mfa_recovery TEXT;
+```
+
+```python
+from jztech_core import mfa
+
+# Alta, desde el perfil (con sesión): 1) mostrar el QR
+secreto = mfa.new_secret()                                    # guardarlo pendiente (p. ej. en la sesión)
+svg = mfa.qr_svg(mfa.otpauth_uri(secreto, usuario, "JZPass"))
+# 2) el usuario tipea el código de su app: recién ahí se activa
+paso = mfa.verify_totp(secreto, codigo)
+if paso is not None:
+    codigos, hashes = mfa.new_recovery_codes()                # mostrar `codigos` una sola vez
+    # UPDATE usuarios SET mfa_secret=secreto, mfa_last_step=paso, mfa_recovery=mfa.dump_recovery(hashes)
+
+# Login, paso 1: clave correcta
+if u.mfa_secret:
+    return {"mfa": True, "ticket": mfa.make_ticket(SECRET, u.id)}   # todavía sin sesión
+# Login, paso 2 (POST /api/login/mfa {ticket, codigo}), con el mismo límite de intentos que el login
+user_id = mfa.read_ticket(SECRET, ticket)                     # None: adulterado o vencido (5 min)
+paso = mfa.verify_totp(u.mfa_secret, codigo, last_step=u.mfa_last_step)
+if paso is not None:          # guardar mfa_last_step = paso -> el mismo código no sirve dos veces
+    ...crear la sesión
+elif (quedan := mfa.use_recovery_code(codigo, mfa.load_recovery(u.mfa_recovery))) is not None:
+    ...guardar mfa_recovery = mfa.dump_recovery(quedan) y crear la sesión
+```
+
+Para desactivarlo: pedir clave y un código vigente, y poner las tres columnas en NULL. Si el usuario
+perdió el celular y los códigos, un admin pone las columnas en NULL. El secreto queda en la base en
+texto: si se filtra la base, el MFA de esos usuarios vale lo mismo que su clave (que sigue en Argon2id).
+
+### Captcha (después de fallos)
+
+```python
+from jztech_core import altcha
+
+@app.get("/api/captcha")          # pública: agregarla a public_paths
+def captcha():
+    return altcha.create_challenge(SECRET)
+
+# en el login, con los fallos que la app ya cuenta por IP/usuario:
+if fallos >= altcha.UMBRAL_FALLOS and not altcha.verify_solution(SECRET, data.captcha):
+    raise HTTPException(400, detail="captcha")    # el frontend lo resuelve y reintenta
+```
+
+En el HTML del login (`montar_ui` ya sirve el archivo):
+
+```html
+<script src="/jz/seguridad.js?v=0.3.0"></script>
+<!-- si el login respondió "captcha": body.captcha = await jzCaptcha("/api/captcha") y reintentar -->
+```
+
+El navegador tarda ~0,5 s (necesita https o localhost por `crypto.subtle`). La anti-repetición es en
+memoria del proceso: con varios workers cada uno lleva la suya.
+
 ---
 
 ## Compatibilidad
@@ -217,6 +280,7 @@ Con `SETUP_TOKEN` vacío siempre devuelve `False` (la configuración inicial que
 | Python | 3.11, 3.12, 3.13 (CI) |
 | Starlette | 0.27.0 (con FastAPI 0.104.1) y 1.8.0 (con FastAPI 0.143.1) |
 | argon2-cffi | 23.1 a 25.1 |
+| segno (QR del MFA) | 1.6 |
 | bcrypt (hashes viejos) | 4.x y 5.x |
 
 Las cuatro apps usan FastAPI 0.143.1 / Starlette 1.8.0. El piso de Starlette sigue en 0.27: cualquier

@@ -21,8 +21,9 @@ from jztech_core.migrations import apply_migrations
 from jztech_core.logging_setup import configure_logging, install_generic_error_handler
 from jztech_core.setup_flow import verify_setup_token
 from jztech_core.ui import montar_ui, suite_css
+from jztech_core import altcha, mfa
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "hash_password",
@@ -48,4 +49,6 @@ __all__ = [
     "verify_setup_token",
     "montar_ui",
     "suite_css",
+    "altcha",
+    "mfa",
 ]

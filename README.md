@@ -43,7 +43,7 @@ Se distribuye como *wheel* adjunto a cada release de GitHub, referenciado **con 
 `requirements.txt` de la app (nunca por URL de git sin hash):
 
 ```
-jztech-core @ https://github.com/Jonnyonz/jztech-core/releases/download/v0.2.0/jztech_core-0.2.0-py3-none-any.whl --hash=sha256:b12689ea2a7f8d4142e382ba6eed74b4343ccb0c129bad7c883dc451d63bdb0c
+jztech-core @ https://github.com/Jonnyonz/jztech-core/releases/download/v0.3.0/jztech_core-0.3.0-py3-none-any.whl --hash=sha256:ef7a498672620b78f6934ae995c42f95a28bce26ea06cfbbd28c913e70907bfb
 ```
 
 El hash de cada versión está en el `SHA256SUMS.txt` adjunto a su release.
@@ -182,13 +182,13 @@ install_generic_error_handler(app, "mi_app")      # 500 con {"msg": "Error inter
 ```python
 from jztech_core.ui import montar_ui
 
-SUITE_CSS = montar_ui(app)      # agrega GET /jz/suite.css y devuelve "/jz/suite.css?v=0.2.0"
+SUITE_CSS = montar_ui(app)      # agrega GET /jz/suite.css y devuelve "/jz/suite.css?v=0.3.0"
 ```
 
 En cada HTML, antes del `<style>` propio (así la app puede pisar lo que necesite):
 
 ```html
-<link rel="stylesheet" href="/jz/suite.css?v=0.2.0">
+<link rel="stylesheet" href="/jz/suite.css?v=0.3.0">
 ```
 
 `suite.css` trae solo lo común a toda la suite: tokens de color claro y oscuro (`--bg`, `--sf`, `--ac`,
